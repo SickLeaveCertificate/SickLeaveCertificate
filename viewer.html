@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>عرض ملف PDF - منصة Aseel</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: #ffffff;
+      color: #111827;
+    }
+
+    body {
+      overflow-x: hidden;
+    }
+
+    .mobile-shell {
+      width: calc(100% - 82px);
+      max-width: 645px;
+      min-height: calc(100vh - 12px);
+      margin: 12px auto 0;
+      background: #202124;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 0;
+      overflow: hidden;
+    }
+
+    .pdf-preview {
+      width: 100%;
+      height: 51vh;
+      min-height: 680px;
+      max-height: 790px;
+      background: #202124;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      border-radius: 0;
+    }
+
+    .pdf-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.14);
+      color: rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .file-url-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 30px;
+      direction: ltr;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+      color: #b7bbc1;
+      font-size: 24px;
+      line-height: 1.35;
+      text-align: left;
+      padding: 0;
+    }
+
+    .open-button {
+      width: 100%;
+      height: 40px;
+      border: none;
+      border-radius: 0;
+      background: #8ab4f8;
+      color: #111827;
+      padding: 0;
+      font-size: 14px;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .open-button:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .error-message {
+      max-width: 600px;
+      margin: 80px auto;
+      background: white;
+      padding: 25px;
+      border-radius: 18px;
+      line-height: 1.9;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.12);
+      color: #dc2626;
+      text-align: center;
+    }
+
+    @media (max-width: 480px) {
+      .mobile-shell {
+        width: calc(100% - 40px);
+        margin-top: 10px;
+      }
+
+      .pdf-preview {
+        height: 51vh;
+        min-height: 520px;
+        max-height: 790px;
+      }
+
+      .file-url-line {
+        font-size: 20px;
+        bottom: 26px;
+      }
+
+      .open-button {
+        height: 40px;
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main id="viewer" class="mobile-shell">
+    <section class="pdf-preview">
+      <div class="pdf-icon">PDF</div>
+      <div id="fileUrlLine" class="file-url-line">جاري تجهيز الملف...</div>
+    </section>
+
+    <button id="openButton" class="open-button" type="button" disabled>جاري التحميل...</button>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://gwdtavtwbtaeguxtiztv.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_1VLRVbXW7s-x82RS8A-xxg_Fk4SWPV-";
+    const TABLE_NAME = "pdf_documents_aseel";
+
+    const supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
+
+    let currentFileUrl = "";
+    let currentFileName = "AseelDocument.pdf";
+
+    document.addEventListener("DOMContentLoaded", loadFileFromUrl);
+
+    async function loadFileFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const fileId = params.get("id");
+      const openButton = document.getElementById("openButton");
+      const fileUrlLine = document.getElementById("fileUrlLine");
+
+      if (!fileId) {
+        showError("رابط غير صحيح. لا يوجد رقم ملف.");
+        return;
+      }
+
+      const result = await supabaseClient
+        .from(TABLE_NAME)
+        .select("id, name, public_url, visits")
+        .eq("id", fileId)
+        .single();
+
+      if (result.error || !result.data) {
+        showError("تعذر العثور على الملف داخل منصة Aseel.");
+        return;
+      }
+
+      const file = result.data;
+      currentFileName = file.name || "AseelDocument.pdf";
+      document.title = currentFileName;
+
+      fileUrlLine.textContent = shortenUrlForPreview(file.public_url);
+      currentFileUrl = file.public_url;
+      openButton.textContent = "فتح";
+      openButton.disabled = false;
+      openButton.addEventListener("click", function () {
+        openPdfDirectly(currentFileUrl);
+      });
+
+      increaseVisits(file);
+    }
+
+    function openPdfDirectly(publicUrl) {
+      if (!publicUrl) {
+        showError("رابط الملف غير متوفر.");
+        return;
+      }
+
+      window.location.href = publicUrl;
+    }
+
+    function shortenUrlForPreview(url) {
+      try {
+        const parsed = new URL(url);
+        const path = parsed.pathname || "";
+        return parsed.origin + path.slice(0, 18) + "...";
+      } catch (error) {
+        return String(url || "").slice(0, 40) + "...";
+      }
+    }
+
+    async function increaseVisits(file) {
+      const nextVisits = Number(file.visits || 0) + 1;
+
+      await supabaseClient
+        .from(TABLE_NAME)
+        .update({ visits: nextVisits })
+        .eq("id", file.id);
+    }
+
+    function showError(text) {
+      const viewer = document.getElementById("viewer");
+      viewer.className = "";
+      viewer.innerHTML = "<div class='error-message'>" + escapeHtml(text) + "</div>";
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = String(text || "");
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

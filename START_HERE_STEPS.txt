@@ -1,0 +1,24 @@
+خطوات التشغيل السريعة لمشروع Aseel PDF Barcode Platform
+
+1) افتح Supabase Dashboard.
+2) ادخل إلى مشروعك:
+   https://gwdtavtwbtaeguxtiztv.supabase.co
+3) من القائمة الجانبية افتح SQL Editor.
+4) افتح ملف setup_supabase.sql الموجود داخل هذا المجلد.
+5) انسخ كامل محتوى الملف ونفذه مرة واحدة من زر Run.
+6) تأكد من وجود:
+   - Table: pdf_documents_aseel
+   - Storage bucket: aseel-pdf-files
+7) ارفع ملفات المشروع على استضافة ثابتة مثل Netlify أو Vercel:
+   - index.html
+   - viewer.html
+   - README_ASEEL.md
+   - setup_supabase.sql
+8) افتح رابط الموقع ثم سجل الدخول:
+   Username: Aseel
+   Password: 12345
+9) ارفع ملف PDF واختر QR Code أولاً للاختبار.
+10) بعد الرفع، افتح الملف أو امسح الباركود للتأكد أنه يفتح viewer.html?id=... ثم الملف الصحيح.
+
+تنبيه أمني:
+هذه النسخة سريعة للتجربة وتعتمد على صلاحيات عامة للـ anon. للمشروع الرسمي يفضل تحويل التخزين إلى Private واستخدام Backend/API لإنشاء روابط مؤقتة.

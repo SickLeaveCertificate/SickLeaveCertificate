@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة Aseel لإدارة ملفات PDF</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib/dist/pdf-lib.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bwip-js/dist/bwip-js-min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .login-page {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #1e293b 0%, #020617 60%);
+      padding: 20px;
+    }
+
+    .login-box {
+      width: 100%;
+      max-width: 430px;
+      background: white;
+      padding: 30px;
+      border-radius: 24px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 10px;
+      border-radius: 14px;
+      border: 1px solid #cbd5e1;
+      font-size: 16px;
+      background: white;
+    }
+
+    button {
+      cursor: pointer;
+      background: #0f172a;
+      color: white;
+      border: none;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background: #1e293b;
+    }
+
+    .danger {
+      background: #dc2626;
+    }
+
+    .danger:hover {
+      background: #b91c1c;
+    }
+
+    .secondary {
+      background: #475569;
+    }
+
+    .secondary:hover {
+      background: #334155;
+    }
+
+    .green {
+      background: #047857;
+    }
+
+    .green:hover {
+      background: #065f46;
+    }
+
+    .error {
+      color: #dc2626;
+      margin-top: 12px;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .status {
+      color: #047857;
+      margin-top: 12px;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    header {
+      background: #020617;
+      color: white;
+      padding: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      margin: 0;
+    }
+
+    header button {
+      width: auto;
+      padding: 10px 16px;
+      margin: 0;
+      background: white;
+      color: #020617;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 22px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      margin-bottom: 20px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: white;
+      padding: 18px;
+      border-radius: 18px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 30px;
+      margin-top: 8px;
+    }
+
+    .file-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      background: #ffffff;
+    }
+
+    .file-item h3 {
+      margin-bottom: 8px;
+      word-break: break-word;
+    }
+
+    .file-meta {
+      color: #64748b;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    .file-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .file-actions button {
+      margin-top: 0;
+      padding: 10px;
+      font-size: 14px;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .settings-grid .wide {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 14px;
+      color: #334155;
+      line-height: 1.8;
+    }
+
+    .small {
+      color: #64748b;
+      font-size: 13px;
+      line-height: 1.8;
+    }
+
+    .badge {
+      display: inline-flex;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 12px;
+      margin-inline-start: 4px;
+    }
+
+    @media (max-width: 850px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+
+      header {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      header button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <section id="loginPage" class="login-page">
+    <div class="login-box">
+      <h1>منصة Aseel</h1>
+      <p>تسجيل الدخول لإدارة ملفات PDF وإضافة الباركود</p>
+
+      <input id="username" type="text" placeholder="اسم المستخدم" />
+      <input id="password" type="password" placeholder="كلمة المرور" />
+
+      <button onclick="login()">دخول المنصة</button>
+
+      <p id="loginError" class="error"></p>
+      <p class="small">اسم المستخدم الافتراضي: Aseel — كلمة المرور: 12345</p>
+    </div>
+  </section>
+
+  <section id="appPage" class="hidden">
+    <header>
+      <h1>منصة Aseel لإدارة ملفات PDF</h1>
+      <button onclick="logout()">تسجيل الخروج</button>
+    </header>
+
+    <main class="container">
+      <aside>
+        <div class="card">
+          <h2>رفع ملف جديد</h2>
+
+          <input id="pdfInput" type="file" accept="application/pdf" />
+
+          <label>
+            نوع الباركود المراد تضمينه
+            <select id="barcodeType" onchange="applyBarcodeDefaults()">
+              <option value="qrcode">QR Code - مناسب لرابط العرض</option>
+              <option value="code128">Code 128 - باركود خطي للرابط</option>
+              <option value="pdf417">PDF417 - باركود ثنائي الأبعاد واسع</option>
+              <option value="datamatrix">DataMatrix - باركود ثنائي الأبعاد صغير</option>
+            </select>
+          </label>
+
+          <button class="green" onclick="uploadPdf()">رفع الملف مع الباركود</button>
+
+          <p id="uploadStatus" class="status"></p>
+
+          <p class="small">
+            سيتم إدراج الباركود كطبقة فوق PDF الأصلي بدون تحويل الصفحات إلى صور؛ لذلك تبقى النصوص والخطوط قابلة للبحث والنسخ.
+          </p>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            عدد الملفات
+            <strong id="filesCount">0</strong>
+          </div>
+
+          <div class="stat">
+            عدد الزيارات
+            <strong id="visitsCount">0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>إعدادات مكان الباركود داخل PDF</h2>
+
+          <div class="settings-grid">
+            <label>
+              رقم الصفحة
+              <input id="barcodePage" type="number" value="1" min="1" />
+            </label>
+
+            <label>
+              العرض
+              <input id="barcodeWidth" type="number" value="95" min="40" />
+            </label>
+
+            <label>
+              الارتفاع
+              <input id="barcodeHeight" type="number" value="95" min="40" />
+            </label>
+
+            <label>
+              X
+              <input id="barcodeX" type="number" value="410" />
+            </label>
+
+            <label>
+              Y
+              <input id="barcodeY" type="number" value="70" />
+            </label>
+          </div>
+
+          <p class="small">
+            الإحداثيات X و Y محسوبة من أسفل يسار الصفحة. عند اختيار Code 128 أو PDF417 يُفضّل استخدام عرض أكبر من الارتفاع.
+          </p>
+        </div>
+      </aside>
+
+      <section>
+        <div class="card">
+          <h2>الملفات المرفوعة</h2>
+
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="بحث باسم الملف"
+            oninput="renderFiles()"
+          />
+
+          <div id="filesList"></div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <script>
+    const SUPABASE_URL = "https://gwdtavtwbtaeguxtiztv.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_1VLRVbXW7s-x82RS8A-xxg_Fk4SWPV-";
+
+    const BUCKET_NAME = "aseel-pdf-files";
+    const TABLE_NAME = "pdf_documents_aseel";
+
+    const LOGIN_USER = "Aseel";
+    const LOGIN_PASS = "12345";
+
+    const BARCODE_LABELS = {
+      qrcode: "QR Code",
+      code128: "Code 128",
+      pdf417: "PDF417",
+      datamatrix: "DataMatrix"
+    };
+
+    let supabaseClient = null;
+    let allFiles = [];
+
+    document.addEventListener("DOMContentLoaded", function () {
+      initializeSupabase();
+      showLogin();
+      applyBarcodeDefaults();
+    });
+
+    function initializeSupabase() {
+      const urlReady =
+        SUPABASE_URL &&
+        SUPABASE_URL !== "ضع رابط Supabase هنا" &&
+        SUPABASE_URL.startsWith("https://") &&
+        SUPABASE_URL.endsWith(".supabase.co");
+
+      const keyReady =
+        SUPABASE_ANON_KEY &&
+        SUPABASE_ANON_KEY !== "ضع مفتاح anon public هنا";
+
+      if (urlReady && keyReady && window.supabase) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim());
+      } else {
+        supabaseClient = null;
+      }
+    }
+
+    function showLogin() {
+      document.getElementById("loginPage").classList.remove("hidden");
+      document.getElementById("appPage").classList.add("hidden");
+    }
+
+    function showApp() {
+      document.getElementById("loginPage").classList.add("hidden");
+      document.getElementById("appPage").classList.remove("hidden");
+
+      if (!supabaseClient) {
+        document.getElementById("filesList").innerHTML =
+          "<p class='error'>تنبيه: تأكد من إعداد رابط Supabase ومفتاح anon public داخل index.html و viewer.html.</p>";
+        return;
+      }
+
+      loadFiles();
+    }
+
+    function login() {
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      const errorElement = document.getElementById("loginError");
+
+      if (username === LOGIN_USER && password === LOGIN_PASS) {
+        errorElement.textContent = "";
+        showApp();
+        return;
+      }
+
+      errorElement.textContent = "اسم المستخدم أو كلمة المرور غير صحيحة";
+    }
+
+    function logout() {
+      document.getElementById("username").value = "";
+      document.getElementById("password").value = "";
+      showLogin();
+    }
+
+    function applyBarcodeDefaults() {
+      const type = document.getElementById("barcodeType").value;
+      const width = document.getElementById("barcodeWidth");
+      const height = document.getElementById("barcodeHeight");
+
+      if (type === "qrcode" || type === "datamatrix") {
+        width.value = 95;
+        height.value = 95;
+      }
+
+      if (type === "code128") {
+        width.value = 240;
+        height.value = 80;
+      }
+
+      if (type === "pdf417") {
+        width.value = 260;
+        height.value = 100;
+      }
+    }
+
+    function formatDate(dateValue) {
+      try {
+        return new Intl.DateTimeFormat("ar", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        }).format(new Date(dateValue));
+      } catch (error) {
+        return dateValue;
+      }
+    }
+
+    function formatSize(bytes) {
+      const size = Number(bytes || 0);
+
+      if (size < 1024) {
+        return size + " بايت";
+      }
+
+      if (size < 1024 * 1024) {
+        return Math.round(size / 1024) + " كيلوبايت";
+      }
+
+      return (size / (1024 * 1024)).toFixed(2) + " ميجابايت";
+    }
+
+    async function loadFiles() {
+      if (!supabaseClient) {
+        return;
+      }
+
+      const filesList = document.getElementById("filesList");
+      filesList.innerHTML = "<p class='small'>جاري تحميل الملفات...</p>";
+
+      const result = await supabaseClient
+        .from(TABLE_NAME)
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (result.error) {
+        filesList.innerHTML =
+          "<p class='error'>لم يتم العثور على جدول المنصة الجديدة أو لم تكتمل الصلاحيات. افتح ملف setup_supabase.sql ونفّذه داخل Supabase، ثم أعد تحميل الصفحة.<br>تفاصيل الخطأ: " +
+          escapeHtml(result.error.message) +
+          "</p>";
+        document.getElementById("filesCount").textContent = "0";
+        document.getElementById("visitsCount").textContent = "0";
+        return;
+      }
+
+      allFiles = result.data || [];
+      renderFiles();
+    }
+
+    function renderFiles() {
+      const filesList = document.getElementById("filesList");
+      const searchInput = document.getElementById("searchInput");
+      const searchValue = searchInput ? searchInput.value.trim().toLowerCase() : "";
+
+      const filteredFiles = allFiles.filter(function (file) {
+        return String(file.name || "").toLowerCase().includes(searchValue);
+      });
+
+      document.getElementById("filesCount").textContent = allFiles.length;
+
+      const totalVisits = allFiles.reduce(function (sum, file) {
+        return sum + Number(file.visits || 0);
+      }, 0);
+
+      document.getElementById("visitsCount").textContent = totalVisits;
+
+      if (filteredFiles.length === 0) {
+        filesList.innerHTML = "<p class='small'>لا توجد ملفات محفوظة حاليًا. هذه نسخة جديدة ونظيفة وجاهزة لرفع ملفات PDF.</p>";
+        return;
+      }
+
+      filesList.innerHTML = "";
+
+      filteredFiles.forEach(function (file) {
+        const item = document.createElement("div");
+        item.className = "file-item";
+
+        const typeLabel = BARCODE_LABELS[file.barcode_type] || BARCODE_LABELS.qrcode;
+
+        item.innerHTML = `
+          <h3>${escapeHtml(file.name)}</h3>
+
+          <div class="file-meta">
+            تاريخ الرفع: ${formatDate(file.created_at)}
+            <br>
+            حجم الملف: ${formatSize(file.size_bytes)}
+            <br>
+            نوع الباركود: <span class="badge">${escapeHtml(typeLabel)}</span>
+            <br>
+            عدد الزيارات: <strong>${file.visits || 0}</strong>
+          </div>
+
+          <div class="file-actions">
+            <button class="secondary" onclick="viewFile('${escapeJs(file.id)}')">عرض الملف</button>
+            <button onclick="downloadOriginal('${escapeJs(file.id)}')">تحميل الملف</button>
+            <button class="green" onclick="downloadBarcodeImage('${escapeJs(file.id)}')">تحميل صورة الباركود</button>
+            <button class="secondary" onclick="copyViewerLink('${escapeJs(file.id)}')">نسخ رابط العرض</button>
+            <button class="danger" onclick="deleteFile('${escapeJs(file.id)}')">حذف</button>
+          </div>
+        `;
+
+        filesList.appendChild(item);
+      });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = String(text || "");
+      return div.innerHTML;
+    }
+
+    function escapeJs(text) {
+      return String(text || "")
+        .replace(/\\/g, "\\\\")
+        .replace(/'/g, "\\'")
+        .replace(/\n/g, " ")
+        .replace(/\r/g, " ");
+    }
+
+    function getFileById(fileId) {
+      return allFiles.find(function (file) {
+        return file.id === fileId;
+      });
+    }
+
+    async function uploadPdf() {
+      if (!supabaseClient) {
+        alert("لم يتم إعداد Supabase داخل ملفات المشروع.");
+        return;
+      }
+
+      const input = document.getElementById("pdfInput");
+      const status = document.getElementById("uploadStatus");
+      const file = input.files[0];
+      const barcodeType = document.getElementById("barcodeType").value;
+
+      if (!file) {
+        status.textContent = "اختر ملف PDF أولًا.";
+        return;
+      }
+
+      if (!file.name.toLowerCase().endsWith(".pdf")) {
+        status.textContent = "الملف يجب أن يكون PDF.";
+        return;
+      }
+
+      status.textContent = "جاري تجهيز PDF وإضافة الباركود بدون تحويل الصفحات إلى صور...";
+
+      try {
+        const fileId = createUuid();
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+        const filePath = "uploads/" + fileId + "-" + barcodeType + "-" + safeName;
+
+        const publicUrlResult = supabaseClient.storage
+          .from(BUCKET_NAME)
+          .getPublicUrl(filePath);
+
+        const finalPublicUrl = publicUrlResult.data.publicUrl;
+        const viewerUrl = getViewerUrl(fileId);
+
+        const barcodePdfBlob = await createPdfWithVisualBarcode(file, viewerUrl, barcodeType, status);
+
+        status.textContent = "جاري رفع الملف بعد إدراج الباركود...";
+
+        const uploadResult = await supabaseClient.storage
+          .from(BUCKET_NAME)
+          .upload(filePath, barcodePdfBlob, {
+            contentType: "application/pdf",
+            upsert: false
+          });
+
+        if (uploadResult.error) {
+          status.textContent = "فشل رفع الملف. تأكد أن bucket باسم aseel-pdf-files موجود وأن الصلاحيات مفعلة. التفاصيل: " + uploadResult.error.message;
+          return;
+        }
+
+        const insertResult = await supabaseClient
+          .from(TABLE_NAME)
+          .insert({
+            id: fileId,
+            name: file.name,
+            storage_path: filePath,
+            public_url: finalPublicUrl,
+            barcode_type: barcodeType,
+            size_bytes: barcodePdfBlob.size,
+            visits: 0
+          });
+
+        if (insertResult.error) {
+          status.textContent =
+            "تم رفع الملف لكن فشل حفظ بياناته. تأكد من تنفيذ setup_supabase.sql. التفاصيل: " + insertResult.error.message;
+          return;
+        }
+
+        input.value = "";
+        status.textContent = "تم رفع الملف مع الباركود بنجاح.";
+
+        await loadFiles();
+      } catch (error) {
+        status.textContent = "حدث خطأ أثناء تجهيز الباركود: " + error.message;
+      }
+    }
+
+    function createUuid() {
+      if (window.crypto && crypto.randomUUID) {
+        return crypto.randomUUID();
+      }
+
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (char) {
+        const random = Math.random() * 16 | 0;
+        const value = char === "x" ? random : (random & 0x3 | 0x8);
+        return value.toString(16);
+      });
+    }
+
+    function getViewerUrl(fileId) {
+      const currentPath = window.location.pathname;
+      const basePath = currentPath.substring(0, currentPath.lastIndexOf("/") + 1);
+
+      return window.location.origin + basePath + "viewer.html?id=" + encodeURIComponent(fileId);
+    }
+
+    async function createPdfWithVisualBarcode(file, barcodeContent, barcodeType, statusElement) {
+      if (!window.PDFLib || !window.QRCode) {
+        throw new Error("لم يتم تحميل مكتبات PDF أو QR. تأكد من توفر الإنترنت ومن رفع index.html كاملًا.");
+      }
+
+      if (barcodeType !== "qrcode" && !window.bwipjs) {
+        throw new Error("لم يتم تحميل مكتبة الباركود المتقدم bwip-js. تأكد من توفر الاتصال بالإنترنت.");
+      }
+
+      const barcodePage = Number(document.getElementById("barcodePage").value || 1);
+      const barcodeX = Number(document.getElementById("barcodeX").value || 410);
+      const barcodeY = Number(document.getElementById("barcodeY").value || 70);
+      const barcodeWidth = Number(document.getElementById("barcodeWidth").value || 95);
+      const barcodeHeight = Number(document.getElementById("barcodeHeight").value || 95);
+
+      if (statusElement) {
+        statusElement.textContent = "جاري فتح PDF الأصلي بدون تحويل الصفحات إلى صور...";
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, {
+        ignoreEncryption: false
+      });
+
+      const pages = pdfDoc.getPages();
+
+      if (!pages.length) {
+        throw new Error("ملف PDF لا يحتوي على صفحات.");
+      }
+
+      const selectedPageIndex = Math.min(Math.max(barcodePage, 1), pages.length) - 1;
+      const page = pages[selectedPageIndex];
+      const pageWidth = page.getWidth();
+      const pageHeight = page.getHeight();
+
+      const safeWidth = Math.min(Math.max(barcodeWidth, 40), pageWidth);
+      const safeHeight = Math.min(Math.max(barcodeHeight, 40), pageHeight);
+      const safeX = Math.min(Math.max(barcodeX, 0), pageWidth - safeWidth);
+      const safeY = Math.min(Math.max(barcodeY, 0), pageHeight - safeHeight);
+      const padding = Math.min(8, Math.min(safeWidth, safeHeight) / 10);
+
+      if (statusElement) {
+        statusElement.textContent = "جاري إنشاء الباركود وإضافته كطبقة فوق PDF الأصلي...";
+      }
+
+      const barcodeDataUrl = await createBarcodeDataUrl(barcodeContent, barcodeType, safeWidth, safeHeight);
+      const barcodeImage = await pdfDoc.embedPng(dataUrlToUint8Array(barcodeDataUrl));
+      const white = PDFLib.rgb(1, 1, 1);
+
+      page.drawRectangle({
+        x: Math.max(0, safeX - padding),
+        y: Math.max(0, safeY - padding),
+        width: Math.min(pageWidth - Math.max(0, safeX - padding), safeWidth + padding * 2),
+        height: Math.min(pageHeight - Math.max(0, safeY - padding), safeHeight + padding * 2),
+        color: white,
+        opacity: 1
+      });
+
+      page.drawImage(barcodeImage, {
+        x: safeX,
+        y: safeY,
+        width: safeWidth,
+        height: safeHeight
+      });
+
+      if (statusElement) {
+        statusElement.textContent = "جاري حفظ PDF بنفس النصوص والخطوط الأصلية...";
+      }
+
+      const newPdfBytes = await pdfDoc.save({
+        useObjectStreams: true,
+        addDefaultPage: false
+      });
+
+      return new Blob([newPdfBytes], {
+        type: "application/pdf"
+      });
+    }
+
+    async function createBarcodeDataUrl(content, barcodeType, targetWidth, targetHeight) {
+      if (barcodeType === "qrcode") {
+        return QRCode.toDataURL(content, {
+          margin: 1,
+          width: Math.max(300, Math.max(targetWidth, targetHeight) * 4),
+          errorCorrectionLevel: "H"
+        });
+      }
+
+      const canvas = document.createElement("canvas");
+      const options = getBwipOptions(content, barcodeType, targetWidth, targetHeight);
+      window.bwipjs.toCanvas(canvas, options);
+      return canvas.toDataURL("image/png");
+    }
+
+    function getBwipOptions(content, barcodeType, targetWidth, targetHeight) {
+      if (barcodeType === "code128") {
+        return {
+          bcid: "code128",
+          text: content,
+          scale: 3,
+          height: Math.max(10, Math.round(targetHeight / 6)),
+          includetext: false,
+          backgroundcolor: "FFFFFF",
+          paddingwidth: 8,
+          paddingheight: 8
+        };
+      }
+
+      if (barcodeType === "pdf417") {
+        return {
+          bcid: "pdf417",
+          text: content,
+          scale: 2,
+          columns: 5,
+          securitylevel: 5,
+          backgroundcolor: "FFFFFF",
+          paddingwidth: 8,
+          paddingheight: 8
+        };
+      }
+
+      if (barcodeType === "datamatrix") {
+        return {
+          bcid: "datamatrix",
+          text: content,
+          scale: 5,
+          backgroundcolor: "FFFFFF",
+          paddingwidth: 8,
+          paddingheight: 8
+        };
+      }
+
+      return {
+        bcid: "qrcode",
+        text: content,
+        scale: 4,
+        backgroundcolor: "FFFFFF",
+        paddingwidth: 8,
+        paddingheight: 8
+      };
+    }
+
+    async function downloadBarcodeImage(fileId) {
+      const file = getFileById(fileId);
+      const fileName = file ? file.name : fileId;
+      const barcodeType = file && file.barcode_type ? file.barcode_type : document.getElementById("barcodeType").value;
+      const viewerUrl = getViewerUrl(fileId);
+
+      try {
+        const barcodeDataUrl = await createBarcodeDataUrl(viewerUrl, barcodeType, 450, 450);
+
+        const link = document.createElement("a");
+        link.href = barcodeDataUrl;
+        link.download = "Barcode-" + barcodeType + "-" + String(fileName || fileId).replace(/[^a-zA-Z0-9._-]/g, "-") + ".png";
+        link.style.display = "none";
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } catch (error) {
+        alert("تعذر إنشاء صورة الباركود: " + error.message);
+      }
+    }
+
+    async function copyViewerLink(fileId) {
+      const viewerUrl = getViewerUrl(fileId);
+
+      try {
+        await navigator.clipboard.writeText(viewerUrl);
+        alert("تم نسخ رابط العرض.");
+      } catch (error) {
+        prompt("انسخ رابط العرض:", viewerUrl);
+      }
+    }
+
+    function viewFile(fileId) {
+      window.open(getViewerUrl(fileId), "_blank");
+    }
+
+    function makeDownloadedFileName(originalName) {
+      const cleanName = String(originalName || "AseelDocument.pdf").replace(/[^a-zA-Z0-9._-]/g, "-");
+      const randomPart = Math.random().toString(36).slice(2, 10).toUpperCase();
+      return "Aseel-Barcode-" + randomPart + "-" + cleanName;
+    }
+
+    async function forceDownloadPdf(publicUrl, fileName) {
+      const response = await fetch(publicUrl, { cache: "no-store" });
+
+      if (!response.ok) {
+        throw new Error("تعذر تحميل الملف من الخادم.");
+      }
+
+      const blob = await response.blob();
+      const pdfBlob = blob.type === "application/pdf"
+        ? blob
+        : new Blob([blob], { type: "application/pdf" });
+      const objectUrl = URL.createObjectURL(pdfBlob);
+
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = fileName;
+      link.style.display = "none";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(function () {
+        URL.revokeObjectURL(objectUrl);
+      }, 1000);
+    }
+
+    async function downloadOriginal(fileId) {
+      const file = getFileById(fileId);
+
+      if (!file) {
+        alert("لم يتم العثور على الملف.");
+        return;
+      }
+
+      try {
+        await forceDownloadPdf(file.public_url, makeDownloadedFileName(file.name));
+      } catch (error) {
+        console.error(error);
+        alert("تعذر التحميل التلقائي. سيتم فتح الملف في نافذة جديدة.");
+        window.open(file.public_url, "_blank", "noopener");
+      }
+    }
+
+    async function deleteFile(fileId) {
+      const file = getFileById(fileId);
+
+      if (!file) {
+        alert("لم يتم العثور على الملف.");
+        return;
+      }
+
+      const confirmDelete = confirm("هل تريد حذف الملف: " + file.name + "؟");
+
+      if (!confirmDelete) {
+        return;
+      }
+
+      const storageResult = await supabaseClient.storage
+        .from(BUCKET_NAME)
+        .remove([file.storage_path]);
+
+      if (storageResult.error) {
+        alert("تعذر حذف الملف من التخزين: " + storageResult.error.message);
+        return;
+      }
+
+      const dbResult = await supabaseClient
+        .from(TABLE_NAME)
+        .delete()
+        .eq("id", file.id);
+
+      if (dbResult.error) {
+        alert("تم حذف الملف من التخزين لكن تعذر حذف السجل: " + dbResult.error.message);
+        return;
+      }
+
+      allFiles = allFiles.filter(function (item) {
+        return item.id !== file.id;
+      });
+
+      renderFiles();
+    }
+
+    function dataUrlToUint8Array(dataUrl) {
+      const base64 = dataUrl.split(",")[1];
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+
+      return bytes;
+    }
+  </script>
+</body>
+</html>
